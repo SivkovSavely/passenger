@@ -1,0 +1,41 @@
+# Rebuild local edits, including uncommitted changes, with makepkg -fsi here.
+pkgname=passenger-ide
+_root=$(realpath "$startdir/../../../..")
+pkgver=$(source "$_root/tools/release-common.sh" && release_version "$_root")
+pkgrel=1
+pkgdesc='IDE for C# and .NET (local checkout)'
+arch=('x86_64' 'aarch64')
+url='https://passenger-ide.net'
+license=('MIT')
+depends=('fontconfig' 'git' 'libice' 'libsm' 'libx11' 'ttf-font')
+makedepends=('dotnet-sdk>=11' 'cargo' 'just' 'npm' 'python')
+optdepends=('dotnet-sdk: build and run .NET projects'
+            'nodejs: web language support'
+            'webkit2gtk-4.1: HTML preview')
+conflicts=('passenger-ide-bin')
+options=('!strip' '!debug')
+
+case $CARCH in
+    x86_64) _rid=linux-x64 ;;
+    aarch64) _rid=linux-arm64 ;;
+esac
+
+build() {
+    cd "$_root"
+    dotnet --version
+    just package-linux "$_rid"
+}
+
+package() {
+    local shipped="$_root/artifacts/package/$_rid/stage/passenger" app=io.github.zaneris.passenger
+    install -d "$pkgdir/opt/passenger-ide" "$pkgdir/usr/bin"
+    cp -a "$shipped/app" "$pkgdir/opt/passenger-ide/"
+    install -m755 "$shipped/passenger" "$pkgdir/opt/passenger-ide/passenger"
+    printf 'pacman\nmakepkg -fsi\n' > "$pkgdir/opt/passenger-ide/app/package-manager"
+    ln -s /opt/passenger-ide/passenger "$pkgdir/usr/bin/passenger-ide"
+    install -Dm644 "$shipped/$app.desktop" "$pkgdir/usr/share/applications/$app.desktop"
+    install -Dm644 "$shipped/$app.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/$app.png"
+    install -Dm644 "$shipped/$app.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/$app.svg"
+    install -Dm644 "$shipped/$app.xml" "$pkgdir/usr/share/mime/packages/$app.xml"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$shipped/app/"{LICENSE,THIRD-PARTY-NOTICES}.txt
+}
